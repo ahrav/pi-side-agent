@@ -6,11 +6,12 @@
 // The tool `ask_confirm` opens a confirm dialog and returns the answer.
 // A prompt that contains `[slow input]` waits 300 ms in an input handler before pi accepts it.
 // A prompt that contains `[slow start]` waits 300 ms in an agent_start handler before its run reports its start.
+// Every response reports 20,005 context tokens: 10% of the window of `script` and 20% of the window of `script-2`.
 import * as fs from "node:fs";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 
-const usage = () => ({ input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
+const usage = () => ({ input: 20_000, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 20_005, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
 
 function chunks(text, size = 5) {
   const out = [];
@@ -38,13 +39,13 @@ export default function (pi) {
       return { content: [{ type: "text", text: `confirmed: ${confirmed}` }], details: {} };
     },
   });
-  const model = (id) => ({ id, name: id, reasoning: true, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200_000, maxTokens: 8000 });
+  const model = (id, contextWindow) => ({ id, name: id, reasoning: true, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow, maxTokens: 8000 });
   pi.registerProvider("scripted", {
     name: "scripted",
     apiKey: "scripted",
     baseUrl: "http://127.0.0.1:9",
     api: "scripted",
-    models: [model("script"), model("script-2")],
+    models: [model("script", 200_000), model("script-2", 100_000)],
     streamSimple(requested, context, options) {
       const stream = createAssistantMessageEventStream();
       if (process.env.SIDE_REQUEST_LOG) {

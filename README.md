@@ -82,6 +82,12 @@ are `Starting the side agent`, `Sending`, `Waiting for the model`, `Thinking`,
 `Compacting context`. A message you send during a run is queued. It shows as
 `⏳ queued` until the side agent takes it.
 
+The right end of the title bar shows the side agent's state, the share of the
+model's context window in use, and the session's cost. The context figure is
+read again after each run, after a compaction, and after a model change. pi
+measures context from the model's responses, so after a compaction the figure
+reads `ctx ?` until the next response, as it does in pi's footer.
+
 ### Leaving the window while the side agent works
 
 The side agent keeps working when its window is closed, so you can go back to
@@ -285,9 +291,9 @@ Measured with `npm run bench` on an Apple M5 Pro, Node 24, pi 1.6.1:
 | Draw a frame at the end of a 10-block or 10,000-block transcript | 0.4 to 0.6 ms |
 | Draw a frame of a streaming 20,000-character answer | 1.2 to 1.4 ms, one frame per 59 to 71 ms |
 | Draw a frame that advances the activity spinner | 45 to 65 µs |
-| Main-process CPU while the side agent streams at 90 records/s, window closed | 1.2 to 1.4% of one core |
-| Same, window open | 3.0 to 3.6% of one core |
-| Same, through the window's controller after `esc` closes the window | 1.1 to 1.3% of one core; 2 footer status writes, no frame requested |
+| Main-process CPU while the side agent streams at 90 records/s, window closed | 1.2 to 1.6% of one core |
+| Same, window open | 2.4 to 3.6% of one core |
+| Same, through the window's controller after `esc` closes the window | 1.1 to 1.4% of one core; 2 footer status writes, no frame requested |
 | Main-process CPU at 800 records/s, window closed / open | 3.4 to 4.4% / 5.7 to 6.4% of one core |
 | Main-process CPU while the side agent waits on the model, window closed / open | 0.0% / 0.1 to 0.4% of one core |
 | Event-loop delay while streaming, p99 / max | 2 ms / 5 to 15 ms |

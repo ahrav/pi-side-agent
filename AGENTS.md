@@ -62,6 +62,9 @@ Tests fail when one of these breaks. Keep them when you change the code.
 - The footer status is set only while the window is closed, and is written
   only when its text changes. A run stopped with ctrl+c produces no completion
   notice.
+- The title's context figure is read again when the side agent becomes
+  ready and after each run, compaction, model change, and new session. It
+  reads `ctx ?` while pi reports the context size as unknown.
 - A callback from the side process stream or IPC channel never throws into
   the host.
 - The side agent process exits when the host stops it and when the host dies.

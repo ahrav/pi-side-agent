@@ -276,9 +276,11 @@ test("the side agent's model changes by command, picker, and cycle key, and the 
   enter("which model?");
   await shows(/from script-2/);
   assert.equal(scripted.requests().at(-1).model, "script-2");
+  await shows(/ idle · ctx 20% ─╮/, "the context figure against the window of script-2");
 
   overlay().component.handleInput(KEY.ctrlP);
   await shows(/side agent · scripted\/script /, "the cycled model in the title");
+  await shows(/ idle · ctx 10% ─╮/, "the context figure against the window of the cycled model");
 
   overlay().component.handleInput(KEY.ctrlL);
   await shows(/Side agent model/);
@@ -286,6 +288,7 @@ test("the side agent's model changes by command, picker, and cycle key, and the 
   await shows(/→ scripted\/script-2/);
   overlay().component.handleInput(KEY.enter);
   await shows(/side agent · scripted\/script-2 /);
+  await shows(/ idle · ctx 20% ─╮/, "the context figure against the window of the picked model");
 
   overlay().component.handleInput(KEY.shiftTab);
   await until(() => controller.config.thinkingLevel !== undefined && controller.config.thinkingLevel !== "off", { label: "a cycled thinking level" });
@@ -399,6 +402,7 @@ test("/new starts a fresh side session and commands the window does not own run 
   await shows(/Started a new side session\./);
   assert.doesNotMatch(screen(), /old answer/);
   await until(() => pi.entries.length === 2, { label: "the new session entry" });
+  await shows(/ idle · ctx 0% ─╮/, "the context figure of the new session");
   assert.notEqual(pi.entries[1].data.file, pi.entries[0].data.file);
   assert.match(screen(), /scripted\/script-2 · high /, "a new session keeps the side agent's model and thinking level");
 
@@ -424,6 +428,7 @@ test("the side session resumes from the entry recorded in the main session", { t
   second.controller.open(second.ctx);
   await second.shows(/❯ remember this[\s\S]*remembered answer/);
   assert.equal(second.pi.entries.length, 0, "a resumed session is not recorded again");
+  await second.shows(/ idle · ctx 10% ─╮/, "the context figure of the resumed session, before a new run");
   second.enter("go on");
   await second.shows(/continued answer/);
   assert.equal(second.scripted.requests().at(-1).messages.filter((message) => message.role === "user" && JSON.stringify(message).includes("remember this")).length, 1, "the resumed request carries the earlier turn");
@@ -488,7 +493,7 @@ test("a run that ends in the same read as its prompt's response leaves the side 
   assert.doesNotMatch(screen(), SPINNER);
 });
 
-test("a compaction shows on the activity line, and a run after it counts from zero", { timeout: 60_000 }, async (t) => {
+test("a compaction shows on the activity line and resets the context figure, and a run after it counts from zero", { timeout: 60_000 }, async (t) => {
   const home = tempDir(t);
   fs.mkdirSync(path.join(home, ".pi/agent"), { recursive: true });
   fs.writeFileSync(path.join(home, ".pi/agent/settings.json"), JSON.stringify({ compaction: { keepRecentTokens: 1 } }));
@@ -498,6 +503,7 @@ test("a compaction shows on the activity line, and a run after it counts from ze
   await shows(/ idle[^\n]*─╮/);
   enter("more");
   await shows(/second answer/);
+  await shows(/ idle · ctx 10% ─╮/, "the context figure after a run");
   await shows(/ idle[^\n]*─╮/);
 
   enter("/compact");
@@ -511,9 +517,11 @@ test("a compaction shows on the activity line, and a run after it counts from ze
   await until(() => notices().includes("Context compacted."), { label: "the compaction to end while the window is closed" });
   await until(() => ctx.statuses.size === 0, { label: "the footer status to clear" });
   assert.equal(ctx.notes.length, 0, "a compaction ends without a completion notice");
-  controller.open(ctx, "again");
+  controller.toggle(ctx);
+  await shows(/ idle · ctx \? ─╮/, "an unknown context figure after the compaction");
+  enter("again");
   await shows(new RegExp(`${SPINNER.source} (Sending|Waiting for the model)… 0s`), "a run after the compaction counts from zero");
-  await shows(IDLE);
+  await shows(/ idle · ctx 10% ─╮/, "the context figure after the next response");
 
   enter("/compact");
   await shows(/Compacting context… \ds · ctrl\+c stops/);
@@ -529,7 +537,7 @@ test("a side agent that dies is reported and restarts on the next message", { ti
   const pid = controller.pid;
   process.kill(pid, "SIGKILL");
   await shows(/The side agent process exited \(signal SIGKILL\)\.[\s\S]*Send a message to restart it\./);
-  assert.match(screen(), / stopped ─╮/);
+  assert.match(screen(), / stopped[^\n]*─╮/);
   assert.equal(controller.running, false);
 
   enter("are you there?");

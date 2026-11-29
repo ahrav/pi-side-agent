@@ -216,6 +216,7 @@ export class SideAgentController {
     for (const { text, behavior } of this.waiting.splice(0)) this.prompt(text, behavior);
     this.refresh();
     this.run(this.loadCommands(process));
+    this.run(this.refreshUsage());
   }
 
   private async loadCommands(process: SideProcess): Promise<void> {
@@ -276,8 +277,8 @@ export class SideAgentController {
     const active = this.transcript.active;
     this.transcript.apply(record);
     this.stamp();
+    if (record.type === "agent_settled" || record.type === "compaction_end") this.run(this.refreshUsage());
     if (record.type === "agent_settled") {
-      this.run(this.refreshUsage(process));
       if (record.aborted !== true) this.report(this.lastNoticeIsError() ? "failed" : "done");
       this.refresh();
     } else if (record.type === "agent_start" || record.type === "thinking_level_changed" || this.transcript.active !== active) this.refresh();
@@ -442,12 +443,14 @@ export class SideAgentController {
     }
   }
 
-  private async refreshUsage(process: SideProcess): Promise<void> {
-    const stats: Json | undefined = await process.request({ type: "get_session_stats" }).catch(() => undefined);
+  private async refreshUsage(): Promise<void> {
+    const process = this.process;
+    const stats: Json | undefined = await process?.request({ type: "get_session_stats" }).catch(() => undefined);
     if (!stats || process !== this.process) return;
-    const percent = stats.contextUsage?.percent;
+    const context = stats.contextUsage;
     const pieces: string[] = [];
-    if (typeof percent === "number") pieces.push(`ctx ${Math.round(percent)}%`);
+    // Compaction can leave `context.percent` unknown.
+    if (context) pieces.push(typeof context.percent === "number" ? `ctx ${Math.round(context.percent)}%` : "ctx ?");
     if (typeof stats.cost === "number" && stats.cost > 0) pieces.push(`$${stats.cost.toFixed(2)}`);
     this.usage = pieces.join(" · ");
     this.refresh();
@@ -577,6 +580,7 @@ export class SideAgentController {
     }
     this.transcript.notice("info", "Started a new side session.");
     this.refresh();
+    await this.refreshUsage();
   }
 
   private async pickModel(query: string): Promise<void> {
@@ -600,6 +604,7 @@ export class SideAgentController {
     const state = await this.rpc({ type: "get_state" });
     if (state) this.adoptState(state);
     this.rememberModel();
+    await this.refreshUsage();
   }
 
   private async cycleModel(): Promise<void> {
@@ -611,6 +616,7 @@ export class SideAgentController {
     }
     this.adoptState({ model: result.model, thinkingLevel: result.thinkingLevel });
     this.rememberModel();
+    await this.refreshUsage();
   }
 
   private rememberModel(): void {
