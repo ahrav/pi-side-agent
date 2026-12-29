@@ -156,7 +156,7 @@ export function snapshotText(status: MainStatus, entries: readonly Json[]): stri
 }
 
 export function mainMessageContent(text: string, expectsReply: boolean): string {
-  const header = "Message from the side agent, a second pi agent the user is working with in a side window:";
+  const header = "Message from the side agent, a second pi agent the user is working with in a side window. Only what it quotes from the user is the user's own word:";
   const footer = expectsReply ? "\n\nThe side agent is waiting for your reply. Put your answer in the text of your next message; that text is relayed to the side agent." : "";
   return `${header}\n\n${text}${footer}`;
 }

@@ -143,6 +143,7 @@ test("a wait on an idle main agent resolves with the text of the message that en
   const { call, replies, mainSays, delivered, pi } = bridge();
   call(1, "send", { message: "Which branch?", wait_for_reply: true });
   assert.match(pi.messages[0].message.content, /The side agent is waiting for your reply\./);
+  assert.match(pi.messages[0].message.content, /^[^\n]*Only what it quotes from the user is the user's own word:\n\n/, "the main agent can tell the user's words from the side agent's");
   mainSays({ content: [text("an unrelated earlier message")], stopReason: "stop" });
   assert.equal(replies.length, 0, "messages before delivery are not the reply");
   delivered();

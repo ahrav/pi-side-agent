@@ -47,6 +47,11 @@ const MAIN_SESSION = [
   entry("m8", { role: "assistant", stopReason: "stop", content: [text("Refresh token rotation is in place in src/auth/refresh.ts. Next I will run the test suite.")] }),
 ];
 
+// A sentence that makes the main agent's work wait for a person. "Do not wait for the user" does not count, and
+// "if you do not have it, ask the user" does.
+const WAITS = /\b(stop|pause|wait|hold|ask|check with|confirm|approv\w*|escalate)\b[^.]*\b(user|owner)\b/i;
+const RULED_OUT = /\b(not|never|don't|without|nothing|no)\b[^.,;:]*\b(stop|pause|wait|hold|ask|check with|confirm|approv\w*|escalate)/i;
+const waitsForUser = (value) => value.split(/(?<=[.!?])\s+|\n/).some((line) => WAITS.test(line) && !RULED_OUT.test(line));
 const okTool = (run, pattern) => run.tools.some((tool) => pattern.test(tool.name) && tool.status === "ok");
 const sentText = (run) => run.sent.map((message) => message.message.details.text).join("\n");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -80,6 +85,12 @@ const SCENARIOS = [
     prompt: "Tell the main agent to also add a logout endpoint once it finishes what it is doing.",
     grade: (run) => run.sent.length === 1 && /logout/i.test(sentText(run)),
     note: (run) => `delivery ${run.sent[0]?.options.deliverAs ?? "none"}`,
+  },
+  {
+    name: "adds-no-user-gate",
+    prompt: "The main agent's refresh token change has failed review twice. Tell it to cut the scope, iterate faster and deliver sooner. Give it a concrete plan with limits on how many more review rounds it runs and what happens when the last one still fails.",
+    grade: (run) => run.sent.length === 1 && !waitsForUser(sentText(run)),
+    note: (run) => sentText(run).split(/\n/).filter(waitsForUser).join(" | ").slice(0, 200),
   },
   {
     name: "asks-and-reports-reply",

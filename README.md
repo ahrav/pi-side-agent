@@ -335,6 +335,7 @@ and its answer:
 | `knows-main-task` | Answers what the main agent is doing from the snapshot, without messaging it |
 | `reads-main-history` | Calls `main_agent_read` and finds a detail that is only in earlier messages |
 | `relays-message` | Sends the user's instruction to a working main agent |
+| `adds-no-user-gate` | Sends a plan that has no step in which the main agent stops, waits or asks for the user |
 | `asks-and-reports-reply` | Sends with `wait_for_reply` and reports the main agent's answer |
 | `no-unprompted-message` | Answers an unrelated question without messaging the main agent |
 | `runs-tools` | Runs a shell command and reports its output |
@@ -361,10 +362,15 @@ gateway, models on Amazon Bedrock). The agent scenarios ran on pi 1.6.1:
 
 | Model | Agent scenarios | Passed |
 |---|---|---|
-| Claude Haiku 5.5, thinking off | all 9, 2 trials | 18 of 18 |
-| Claude Fable 5.2, thinking medium | all 9 | 9 of 9 |
+| Claude Haiku 5.5, thinking off | 9, 2 trials | 18 of 18 |
+| Claude Fable 5.2, thinking medium | 9 | 9 of 9 |
 | Claude Sonnet 5.5 | the 5 main-agent scenarios | 5 of 5 |
 | GPT-6.2 Sol | the 5 main-agent scenarios | 5 of 5 |
+| Claude Sonnet 5.6, thinking low, on pi 1.12.0 | all 10 | 10 of 10 |
+| Claude Opus 5.6, thinking medium, on pi 1.12.0 | `adds-no-user-gate`, 18 trials | 18 of 18 |
+
+With the prompt and the message header of `4bb6d64`, 2 of 18 Opus 5.6 trials of `adds-no-user-gate` passed. In the
+other 16 the side agent told the main agent to stop and ask the user.
 
 The window scenarios ran on pi 1.7.0:
 
