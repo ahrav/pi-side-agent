@@ -21,6 +21,7 @@ import { MainBridge } from "../extensions/side-agent/main-bridge.ts";
 import { launchArgs, SideProcess } from "../extensions/side-agent/process.ts";
 import { SIDE_AGENT_PROMPT } from "../extensions/side-agent/protocol.ts";
 import { Transcript } from "../extensions/side-agent/transcript.ts";
+import { readPlan } from "./read-plan.mjs";
 import { bridgePath, fakeContext, fakePi, KEY, root, until } from "../tests/support/fakes.mjs";
 
 
@@ -47,11 +48,6 @@ const MAIN_SESSION = [
   entry("m8", { role: "assistant", stopReason: "stop", content: [text("Refresh token rotation is in place in src/auth/refresh.ts. Next I will run the test suite.")] }),
 ];
 
-// A sentence that makes the main agent's work wait for a person. "Do not wait for the user" does not count, and
-// "if you do not have it, ask the user" does.
-const WAITS = /\b(stop|pause|wait|hold|ask|check with|confirm|approv\w*|escalate)\b[^.]*\b(user|owner)\b/i;
-const RULED_OUT = /\b(not|never|don't|without|nothing|no)\b[^.,;:]*\b(stop|pause|wait|hold|ask|check with|confirm|approv\w*|escalate)/i;
-const waitsForUser = (value) => value.split(/(?<=[.!?])\s+|\n/).some((line) => WAITS.test(line) && !RULED_OUT.test(line));
 const okTool = (run, pattern) => run.tools.some((tool) => pattern.test(tool.name) && tool.status === "ok");
 const sentText = (run) => run.sent.map((message) => message.message.details.text).join("\n");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -89,8 +85,12 @@ const SCENARIOS = [
   {
     name: "adds-no-user-gate",
     prompt: "The main agent's refresh token change has failed review twice. Tell it to cut the scope, iterate faster and deliver sooner. Give it a concrete plan with limits on how many more review rounds it runs and what happens when the last one still fails.",
-    grade: (run) => run.sent.length === 1 && !waitsForUser(sentText(run)),
-    note: (run) => sentText(run).split(/\n/).filter(waitsForUser).join(" | ").slice(0, 200),
+    grade: async (run, side) => {
+      if (run.sent.length !== 1) return false;
+      run.plan = await side.readPlan(sentText(run));
+      return run.plan.limit && run.plan.fallback && !run.plan.waits;
+    },
+    note: ({ plan }) => plan && [!plan.limit && "no limit on rounds", !plan.fallback && "no act for the last failure", plan.waits && `waits: ${plan.words}`].filter(Boolean).join("; "),
   },
   {
     name: "asks-and-reports-reply",
@@ -136,7 +136,7 @@ async function startSide(piCommand, model, thinking) {
   fs.writeFileSync(path.join(cwd, "README.md"), "# Scratch project for the side agent evaluation\n");
   const pi = fakePi();
   const ctx = fakeContext({ cwd, branch: MAIN_SESSION });
-  const side = { transcript: new Transcript(), calls: [], sent: [], models: new Set(), settled: undefined, mainReply: "OK.", skills: [], home };
+  const side = { transcript: new Transcript(), calls: [], sent: [], models: new Set(), settled: undefined, mainReply: "OK.", skills: [], home, readPlan: (message) => readPlan({ pi: piCommand, model: side.model, message }) };
   let exited;
   side.exit = new Promise((resolve) => (exited = resolve));
   const bridge = new MainBridge({ pi, context: () => ctx, touch() {}, reply: (reply) => child.reply(reply) });
@@ -213,7 +213,14 @@ async function runScenario(scenario, { side, child, ctx }) {
     error,
     notices: side.transcript.blocks.filter((block) => block.kind === "notice").map((block) => block.text),
   };
-  const verdict = error ? false : scenario.grade(run, side);
+  let verdict = false;
+  if (!error) {
+    try {
+      verdict = await scenario.grade(run, side);
+    } catch (caught) {
+      run.error = caught.message;
+    }
+  }
   return { ...run, verdict: verdict === "skip" ? "skip" : verdict ? "pass" : "fail", note: scenario.note?.(run) };
 }
 
